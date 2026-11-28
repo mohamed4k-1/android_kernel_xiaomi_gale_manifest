@@ -2,6 +2,7 @@
 set -euo pipefail
 
 BUILD_ROOT="${1:-$(pwd)}"
+SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 KERNEL_DIR="${BUILD_ROOT}/kernel-6.6"
 STAMP_BZL="${BUILD_ROOT}/build/kernel/kleaf/impl/stamp.bzl"
 
@@ -88,17 +89,23 @@ cp -a /tmp/susfs4ksu/kernel_patches/include/linux/* "${KERNEL_DIR}/include/linux
   patch -p1 --no-backup-if-mismatch -i /tmp/susfs4ksu/kernel_patches/50_add_susfs_in_gki-android15-6.6.patch
 )
 
+echo "==> [3/6] Applying BORE 5.9.6 scheduler patch..."
+(
+  cd "${KERNEL_DIR}"
+  patch -p1 --no-backup-if-mismatch -i "${SCRIPT_DIR}/0001-bore-5.9.6-android15-6.6.patch"
+)
+
 if find "${KERNEL_DIR}" -name '*.rej' | grep -q .; then
-  echo "error: SUSFS patch produced reject (.rej) files:" >&2
+  echo "error: patch produced reject (.rej) files:" >&2
   find "${KERNEL_DIR}" -name '*.rej' >&2
   exit 1
 fi
 
-echo "==> [3/5] Configuring gki_defconfig for BakaSU + SUSFS..."
+echo "==> [4/6] Configuring gki_defconfig for BakaSU + SUSFS + BORE..."
 DEFCONFIG="${KERNEL_DIR}/arch/arm64/configs/gki_defconfig"
 cat >> "${DEFCONFIG}" <<'EOF'
 
-# BakaSU + SUSFS
+# BakaSU + SUSFS + BORE
 CONFIG_TMPFS_XATTR=y
 CONFIG_TMPFS_POSIX_ACL=y
 CONFIG_KSU=y
@@ -115,12 +122,14 @@ CONFIG_KSU_SUSFS_SPOOF_CMDLINE_OR_BOOTCONFIG=y
 CONFIG_KSU_SUSFS_OPEN_REDIRECT=y
 CONFIG_KSU_SUSFS_SUS_MAP=y
 CONFIG_KSU_SUSFS_PRIORITY_UID_FILTER=y
+CONFIG_SCHED_BORE=y
+CONFIG_MIN_BASE_SLICE_NS=2000000
 EOF
 
-echo "==> [4/5] Disabling check_defconfig for patched gki_defconfig..."
+echo "==> [5/6] Disabling check_defconfig for patched gki_defconfig..."
 sed -i 's/check_defconfig//' "${KERNEL_DIR}/build.config.gki"
 
-echo "==> [5/5] Cleaning Kleaf -maybe-dirty stamp if present..."
+echo "==> [6/6] Cleaning Kleaf -maybe-dirty stamp if present..."
 if [ -f "${STAMP_BZL}" ]; then
   sed -i 's/-maybe-dirty//g' "${STAMP_BZL}"
 fi

@@ -4,7 +4,7 @@
 ### AnyKernel setup
 # global properties
 properties() { '
-kernel.string=Gale 6.6 Kernel (BakaSU + SUSFS)
+kernel.string=Gale 6.6 Kernel (BakaSU + SUSFS + BORE)
 do.devicecheck=1
 do.modules=0
 do.systemless=1
