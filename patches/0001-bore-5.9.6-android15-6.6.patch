@@ -156,16 +156,10 @@ index 38ef6d0..253c566 100644
  config SCHED_HRTICK
  	def_bool HIGH_RES_TIMERS
 diff --git a/kernel/fork.c b/kernel/fork.c
-index b909fa1..8fa36e5 100644
+index b909fa1..e385288 100644
 --- a/kernel/fork.c
 +++ b/kernel/fork.c
-@@ -103,12 +103,14 @@
- #include <linux/cpufreq_times.h>
- #include <linux/dma-buf.h>
- 
- #include <asm/pgalloc.h>
- #include <linux/uaccess.h>
- #include <asm/mmu_context.h>
+@@ -109,6 +109,8 @@
  #include <asm/cacheflush.h>
  #include <asm/tlbflush.h>
  
