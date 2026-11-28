@@ -11,7 +11,7 @@ if [ ! -d "${KERNEL_DIR}/drivers" ]; then
   exit 1
 fi
 
-echo "==> [1/5] Fetching BakaSU..."
+echo "==> [1/19] Fetching BakaSU..."
 rm -rf /tmp/BakaSU
 git clone --filter=blob:none --branch main https://github.com/Baka-SU/BakaSU.git /tmp/BakaSU
 
@@ -77,7 +77,7 @@ with open(p, "w", encoding="utf-8") as f:
 PY
 fi
 
-echo "==> [2/5] Fetching and applying SUSFS (gki-android15-6.6)..."
+echo "==> [2/19] Fetching and applying SUSFS (gki-android15-6.6)..."
 rm -rf /tmp/susfs4ksu
 git clone --depth=1 --branch gki-android15-6.6 https://gitlab.com/simonpunk/susfs4ksu.git /tmp/susfs4ksu
 
@@ -89,11 +89,90 @@ cp -a /tmp/susfs4ksu/kernel_patches/include/linux/* "${KERNEL_DIR}/include/linux
   patch -p1 --no-backup-if-mismatch -i /tmp/susfs4ksu/kernel_patches/50_add_susfs_in_gki-android15-6.6.patch
 )
 
-echo "==> [3/6] Applying BORE 5.9.6 scheduler patch..."
+echo "==> [3/19] Applying BORE 5.9.6 scheduler patch..."
 (
   cd "${KERNEL_DIR}"
   patch -p1 --no-backup-if-mismatch -i "${SCRIPT_DIR}/0001-bore-5.9.6-android15-6.6.patch"
 )
+
+echo "==> [4/19] Applying unicode-bypass-fix..."
+(
+  cd "${KERNEL_DIR}"
+  patch -p1 --no-backup-if-mismatch -i "${SCRIPT_DIR}/0002-unicode-bypass-fix.patch"
+)
+
+echo "==> [5/19] Applying optimise-memcmp..."
+(
+  cd "${KERNEL_DIR}"
+  patch -p1 --no-backup-if-mismatch -i "${SCRIPT_DIR}/0003-optimise-memcmp.patch"
+)
+
+echo "==> [6/19] Applying mem-opt-prefetch..."
+(
+  cd "${KERNEL_DIR}"
+  patch -p1 --no-backup-if-mismatch -i "${SCRIPT_DIR}/0004-mem-opt-prefetch.patch"
+)
+
+echo "==> [7/19] Applying adjust-cpu-scan-order..."
+(
+  cd "${KERNEL_DIR}"
+  patch -p1 --no-backup-if-mismatch -i "${SCRIPT_DIR}/0005-adjust-cpu-scan-order.patch"
+)
+
+echo "==> [8/19] Applying avoid-extra-s2idle-wake..."
+(
+  cd "${KERNEL_DIR}"
+  patch -p1 --no-backup-if-mismatch -i "${SCRIPT_DIR}/0006-avoid-extra-s2idle-wake.patch"
+)
+
+echo "==> [9/19] Applying minimise-wakeup-time..."
+(
+  cd "${KERNEL_DIR}"
+  patch -p1 --no-backup-if-mismatch -i "${SCRIPT_DIR}/0007-minimise-wakeup-time.patch"
+)
+
+echo "==> [10/19] Applying timeout-wakelocks..."
+(
+  cd "${KERNEL_DIR}"
+  patch -p1 --no-backup-if-mismatch -i "${SCRIPT_DIR}/0008-timeout-wakelocks.patch"
+)
+
+echo "==> [11/19] Applying f2fs-reduce-gc-sleep..."
+(
+  cd "${KERNEL_DIR}"
+  patch -p1 --no-backup-if-mismatch -i "${SCRIPT_DIR}/0009-f2fs-reduce-gc-sleep.patch"
+)
+
+echo "==> [12/19] Applying f2fs-enlarge-fsync..."
+(
+  cd "${KERNEL_DIR}"
+  patch -p1 --no-backup-if-mismatch -i "${SCRIPT_DIR}/0010-f2fs-enlarge-fsync.patch"
+)
+
+echo "==> [13/19] Applying reduce-cache-pressure..."
+(
+  cd "${KERNEL_DIR}"
+  patch -p1 --no-backup-if-mismatch -i "${SCRIPT_DIR}/0011-reduce-cache-pressure.patch"
+)
+
+echo "==> [14/19] Applying increase-ext4-commit-age..."
+(
+  cd "${KERNEL_DIR}"
+  patch -p1 --no-backup-if-mismatch -i "${SCRIPT_DIR}/0012-increase-ext4-commit-age.patch"
+)
+
+echo "==> [15/19] Applying silence-irq-logspam..."
+(
+  cd "${KERNEL_DIR}"
+  patch -p1 --no-backup-if-mismatch -i "${SCRIPT_DIR}/0013-silence-irq-logspam.patch"
+)
+
+echo "==> [16/19] Applying silence-sys-logspam..."
+(
+  cd "${KERNEL_DIR}"
+  patch -p1 --no-backup-if-mismatch -i "${SCRIPT_DIR}/0014-silence-sys-logspam.patch"
+)
+
 
 if find "${KERNEL_DIR}" -name '*.rej' | grep -q .; then
   echo "error: patch produced reject (.rej) files:" >&2
@@ -101,7 +180,7 @@ if find "${KERNEL_DIR}" -name '*.rej' | grep -q .; then
   exit 1
 fi
 
-echo "==> [4/6] Configuring gki_defconfig for BakaSU + SUSFS + BORE..."
+echo "==> [17/19] Configuring gki_defconfig for BakaSU + SUSFS + BORE..."
 DEFCONFIG="${KERNEL_DIR}/arch/arm64/configs/gki_defconfig"
 cat >> "${DEFCONFIG}" <<'EOF'
 
@@ -126,10 +205,10 @@ CONFIG_SCHED_BORE=y
 CONFIG_MIN_BASE_SLICE_NS=2000000
 EOF
 
-echo "==> [5/6] Disabling check_defconfig for patched gki_defconfig..."
+echo "==> [18/19] Disabling check_defconfig for patched gki_defconfig..."
 sed -i 's/check_defconfig//' "${KERNEL_DIR}/build.config.gki"
 
-echo "==> [6/6] Cleaning Kleaf -maybe-dirty stamp if present..."
+echo "==> [19/19] Cleaning Kleaf -maybe-dirty stamp if present..."
 if [ -f "${STAMP_BZL}" ]; then
   sed -i 's/-maybe-dirty//g' "${STAMP_BZL}"
 fi
