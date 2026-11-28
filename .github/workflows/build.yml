@@ -1,0 +1,109 @@
+name: Build Gale 6.6 Kernel
+
+on:
+  workflow_dispatch:
+    inputs:
+      artifact_name:
+        description: Artifact archive name
+        required: false
+        default: gale-kernel-6.6
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build MGK 6.6 (gale)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 300
+
+    steps:
+      - name: Checkout manifest repository
+        uses: actions/checkout@v4
+
+      - name: Free runner disk space
+        uses: jlumbroso/free-disk-space@v2.0.0
+        with:
+          android: true
+          dotnet: true
+          haskell: true
+          large-packages: true
+          docker-images: true
+          swap-storage: false
+
+      - name: Select build directory and show system resources
+        run: |
+          df -h
+          free -h
+
+          root_dev=$(stat -c '%d' /)
+          root_avail_kb=$(df -Pk / | awk 'NR==2 {print $4}')
+          mnt_dev=$(stat -c '%d' /mnt 2>/dev/null || echo "$root_dev")
+          mnt_avail_kb=$(df -Pk /mnt 2>/dev/null | awk 'NR==2 {print $4}' || echo 0)
+
+          if [ "$mnt_dev" != "$root_dev" ] && [ "$mnt_avail_kb" -gt "$root_avail_kb" ]; then
+            BUILD_ROOT="/mnt/gale-kernel"
+            sudo mkdir -p "$BUILD_ROOT"
+            sudo chown -R "$(id -un):$(id -gn)" "$BUILD_ROOT"
+          else
+            BUILD_ROOT="$HOME/gale-kernel"
+            mkdir -p "$BUILD_ROOT"
+          fi
+
+          echo "BUILD_ROOT=$BUILD_ROOT" >> "$GITHUB_ENV"
+          echo "Selected BUILD_ROOT=$BUILD_ROOT"
+
+      - name: Install build dependencies and repo
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            bc bison cpio curl dwarves flex git gzip libelf-dev libssl-dev \
+            lz4 python3 python-is-python3 rsync tar unzip zip zstd
+          sudo curl -fsSL https://storage.googleapis.com/git-repo-downloads/repo -o /usr/local/bin/repo
+          sudo chmod +x /usr/local/bin/repo
+
+      - name: Sync kernel manifest sources
+        run: |
+          git config --global user.name "github-actions"
+          git config --global user.email "github-actions@users.noreply.github.com"
+          git config --global color.ui false
+
+          cd "$BUILD_ROOT"
+          repo init -u "https://github.com/${{ github.repository }}.git" -b "${{ github.ref_name }}" --depth=1 < /dev/null
+
+          repo sync -c --no-tags -j4 --fail-fast || repo sync -c --no-tags -j2 --fail-fast
+          df -h
+
+      - name: Apply optional custom patches
+        run: |
+          if [ -x "${{ github.workspace }}/patches/apply.sh" ]; then
+            echo "Running custom patches/apply.sh"
+            "${{ github.workspace }}/patches/apply.sh" "$BUILD_ROOT"
+          fi
+
+      - name: Build MGK 6.6 kernel and modules
+        run: |
+          cd "$BUILD_ROOT"
+          export MODE=user
+          ./build_mgk_64_k66.sh
+
+      - name: Verify build artifacts
+        run: |
+          DIST_DIR="$BUILD_ROOT/out/mgk_64_k66/dist"
+          if [ ! -f "$DIST_DIR/Image.gz" ]; then
+            echo "error: expected Image.gz missing in $DIST_DIR" >&2
+            exit 1
+          fi
+          ls -lh "$DIST_DIR"
+
+      - name: Upload kernel artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ inputs.artifact_name || 'gale-kernel-6.6' }}-${{ github.run_number }}
+          path: ${{ env.BUILD_ROOT }}/out/mgk_64_k66/dist/
+          retention-days: 14
+
+      - name: Show disk usage after run
+        if: always()
+        run: df -h
