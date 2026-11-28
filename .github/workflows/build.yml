@@ -75,10 +75,10 @@ jobs:
           repo sync -c --no-tags -j4 --fail-fast || repo sync -c --no-tags -j2 --fail-fast
           df -h
 
-      - name: Apply optional custom patches
+      - name: Apply BakaSU + SUSFS patches
         run: |
           if [ -x "${{ github.workspace }}/patches/apply.sh" ]; then
-            echo "Running custom patches/apply.sh"
+            echo "Running patches/apply.sh"
             "${{ github.workspace }}/patches/apply.sh" "$BUILD_ROOT"
           fi
 
@@ -97,10 +97,36 @@ jobs:
           fi
           ls -lh "$DIST_DIR"
 
-      - name: Upload kernel artifacts
+      - name: Package AnyKernel3 flashable zip
+        run: |
+          DIST_DIR="$BUILD_ROOT/out/mgk_64_k66/dist"
+          AK3_DIR="/tmp/AnyKernel3"
+          AK3_OUT="${{ github.workspace }}/anykernel-out"
+          ZIP_NAME="${{ inputs.artifact_name || 'gale-kernel-6.6' }}-BakaSU-SUSFS-AnyKernel3-${{ github.run_number }}.zip"
+
+          rm -rf "$AK3_DIR" "$AK3_OUT"
+          mkdir -p "$AK3_OUT"
+
+          git clone --depth=1 https://github.com/osm0sis/AnyKernel3.git "$AK3_DIR"
+          rm -rf "$AK3_DIR/.git" "$AK3_DIR/.github" "$AK3_DIR/README.md"
+          cp "${{ github.workspace }}/anykernel/anykernel.sh" "$AK3_DIR/anykernel.sh"
+          cp "$DIST_DIR/Image.gz" "$AK3_DIR/Image.gz"
+
+          (cd "$AK3_DIR" && zip -r9 "$AK3_OUT/$ZIP_NAME" .)
+          ls -lh "$AK3_OUT/$ZIP_NAME"
+
+      - name: Upload AnyKernel3 flashable zip
         uses: actions/upload-artifact@v4
         with:
-          name: ${{ inputs.artifact_name || 'gale-kernel-6.6' }}-${{ github.run_number }}
+          name: ${{ inputs.artifact_name || 'gale-kernel-6.6' }}-AnyKernel3-${{ github.run_number }}
+          path: ${{ github.workspace }}/anykernel-out/*.zip
+          compression-level: 0
+          retention-days: 14
+
+      - name: Upload full kernel dist artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ inputs.artifact_name || 'gale-kernel-6.6' }}-dist-${{ github.run_number }}
           path: ${{ env.BUILD_ROOT }}/out/mgk_64_k66/dist/
           retention-days: 14
 
