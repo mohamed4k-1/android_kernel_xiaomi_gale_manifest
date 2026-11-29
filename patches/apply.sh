@@ -11,7 +11,7 @@ if [ ! -d "${KERNEL_DIR}/drivers" ]; then
   exit 1
 fi
 
-TOTAL_STEPS=28
+TOTAL_STEPS=30
 
 apply_patch() {
   local idx="$1"
@@ -128,6 +128,8 @@ PATCH_ENTRIES=(
   "clear-page-16bytes-align|0020-clear-page-16bytes-align.patch"
   "reduce-freeze-timeout|0021-reduce-freeze-timeout.patch"
   "bbrv3-android15-6.6|0022-bbrv3-android15-6.6.patch"
+  "le9uo-1.14a-android15-6.6|0024-le9uo-1.14a-android15-6.6.patch"
+  "cambyses-0.7.2-android15-6.6|0025-cambyses-0.7.2-android15-6.6.patch"
 )
 
 step=4
