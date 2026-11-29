@@ -1,0 +1,33 @@
+diff --git a/drivers/misc/Kconfig b/drivers/misc/Kconfig
+--- a/drivers/misc/Kconfig	2026-11-29 02:17:09.431563049 +0200
++++ b/drivers/misc/Kconfig	2026-11-29 02:17:37.711563051 +0200
+@@ -309,6 +309,18 @@
+ 	This option enables additional debugging code for the SGI GRU driver.
+ 	If you are unsure, say N.
+ 
++config NTSYNC
++	tristate "NT synchronization primitive emulation"
++	default	y
++	help
++	  This module provides kernel support for emulation of Windows NT
++	  synchronization primitives. It is not a hardware driver.
++
++	  To compile this driver as a module, choose M here: the
++	  module will be called ntsync.
++
++	  If unsure, say N.
++
+ config APDS9802ALS
+ 	tristate "Medfield Avago APDS9802 ALS Sensor module"
+ 	depends on I2C
+diff --git a/drivers/misc/Makefile b/drivers/misc/Makefile
+--- a/drivers/misc/Makefile	2026-11-29 02:17:09.499563049 +0200
++++ b/drivers/misc/Makefile	2026-11-29 02:17:37.711563051 +0200
+@@ -23,6 +23,7 @@
+ obj-$(CONFIG_KGDB_TESTS)	+= kgdbts.o
+ obj-$(CONFIG_SGI_XP)		+= sgi-xp/
+ obj-$(CONFIG_SGI_GRU)		+= sgi-gru/
++obj-$(CONFIG_NTSYNC)		+= ntsync.o
+ obj-$(CONFIG_SMPRO_ERRMON)	+= smpro-errmon.o
+ obj-$(CONFIG_SMPRO_MISC)	+= smpro-misc.o
+ obj-$(CONFIG_CS5535_MFGPT)	+= cs5535-mfgpt.o
