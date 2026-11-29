@@ -4,6 +4,8 @@ Subject: [PATCH] mm: Add le9 Unofficial (le9uo) 1.14a working set protection for
 Adapted cleanly to android15-6.6-2026-10 using preset-A ratios
 (anon_min_ratio=1, clean_low_ratio=15, clean_min_ratio=4) and enabled by
 default (vm.workingset_protection=1) to match Android MGLRU + ZRAM + lmkd.
+Placed clean_below_low/min check inside get_scan_count() after the
+prepare_scan_count() refactor in 6.6.143.
 
 ---
 diff --git a/Documentation/admin-guide/sysctl/vm.rst b/Documentation/admin-guide/sysctl/vm.rst
@@ -294,10 +296,11 @@ diff --git a/mm/vmscan.c b/mm/vmscan.c
  		/*
  		 * The number of dirty pages determines if a node is marked
  		 * reclaim_congested. kswapd will stall and start writing
-@@ -3127,6 +3149,15 @@
- 		sc->may_deactivate = DEACTIVATE_ANON | DEACTIVATE_FILE;
+@@ -3244,6 +3266,15 @@
+ 		goto out;
+ 	}
  
- 	/*
++	/*
 +	 * Force-scan anon if clean file pages is under vm.clean_low_ratio
 +	 * or vm.clean_min_ratio.
 +	 */
@@ -306,10 +309,9 @@ diff --git a/mm/vmscan.c b/mm/vmscan.c
 +		goto out;
 +	}
 +
-+	/*
- 	 * If we have plenty of inactive file pages that aren't
- 	 * thrashing, try to reclaim those first before touching
- 	 * anonymous pages.
+ 	trace_android_rvh_set_balance_anon_file_reclaim(&balance_anon_file_reclaim);
+ 
+ 	/*
 @@ -3393,6 +3424,14 @@
  			BUG();
  		}
