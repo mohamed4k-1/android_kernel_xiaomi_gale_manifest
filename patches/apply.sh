@@ -11,7 +11,7 @@ if [ ! -d "${KERNEL_DIR}/drivers" ]; then
   exit 1
 fi
 
-TOTAL_STEPS=31
+TOTAL_STEPS=32
 
 apply_patch() {
   local idx="$1"
@@ -131,6 +131,7 @@ PATCH_ENTRIES=(
   "le9uo-1.14a-android15-6.6|0024-le9uo-1.14a-android15-6.6.patch"
   "cambyses-0.7.2-android15-6.6|0025-cambyses-0.7.2-android15-6.6.patch"
   "adios-3.3.0-android15-6.6|0026-adios-3.3.0-android15-6.6.patch"
+  "damon-reclaim-optimize-android|0027-damon-reclaim-optimize-android.patch"
 )
 
 step=4
@@ -175,6 +176,8 @@ CONFIG_TCP_CONG_BBR3=y
 CONFIG_DEFAULT_BBR3=y
 CONFIG_MQ_IOSCHED_ADIOS=y
 CONFIG_MQ_IOSCHED_DEFAULT_ADIOS=y
+CONFIG_DAMON_PADDR=y
+CONFIG_DAMON_RECLAIM=y
 EOF
 
 step=$((step + 1))
