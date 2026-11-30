@@ -11,7 +11,7 @@ if [ ! -d "${KERNEL_DIR}/drivers" ]; then
   exit 1
 fi
 
-TOTAL_STEPS=30
+TOTAL_STEPS=31
 
 apply_patch() {
   local idx="$1"
@@ -130,6 +130,7 @@ PATCH_ENTRIES=(
   "bbrv3-android15-6.6|0022-bbrv3-android15-6.6.patch"
   "le9uo-1.14a-android15-6.6|0024-le9uo-1.14a-android15-6.6.patch"
   "cambyses-0.7.2-android15-6.6|0025-cambyses-0.7.2-android15-6.6.patch"
+  "adios-3.3.0-android15-6.6|0026-adios-3.3.0-android15-6.6.patch"
 )
 
 step=4
@@ -146,11 +147,11 @@ if find "${KERNEL_DIR}" -name '*.rej' | grep -q .; then
   exit 1
 fi
 
-echo "==> [${step}/${TOTAL_STEPS}] Configuring gki_defconfig for BakaSU + SUSFS + BORE + NTSync + BBRv3..."
+echo "==> [${step}/${TOTAL_STEPS}] Configuring gki_defconfig for BakaSU + SUSFS + BORE + NTSync + BBRv3 + ADIOS..."
 DEFCONFIG="${KERNEL_DIR}/arch/arm64/configs/gki_defconfig"
 cat >> "${DEFCONFIG}" <<'EOF'
 
-# BakaSU + SUSFS + BORE + NTSync + BBRv3
+# BakaSU + SUSFS + BORE + NTSync + BBRv3 + ADIOS
 CONFIG_TMPFS_XATTR=y
 CONFIG_TMPFS_POSIX_ACL=y
 CONFIG_KSU=y
@@ -172,6 +173,8 @@ CONFIG_MIN_BASE_SLICE_NS=2000000
 CONFIG_NTSYNC=y
 CONFIG_TCP_CONG_BBR3=y
 CONFIG_DEFAULT_BBR3=y
+CONFIG_MQ_IOSCHED_ADIOS=y
+CONFIG_MQ_IOSCHED_DEFAULT_ADIOS=y
 EOF
 
 step=$((step + 1))
