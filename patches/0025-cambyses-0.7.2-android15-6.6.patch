@@ -4,7 +4,9 @@ Subject: [PATCH] sched/fair: Backport Cambyses v0.7.2 load balancer improvements
 Adapted cleanly to android15-6.6-2026-10 (on top of BORE 5.9.6):
 - Uses 6.6 CPU_NOT_IDLE and load_balance() redirect hook
 - Preserves 6.6 migrate_misfit branch for asymmetric big.LITTLE cores
-- Enables LB_ROTATE_BLOCK and LB_CONCEDE_CHEAPEST (runtime toggleable via sched_feat)
+- Uses local DEFINE_STATIC_KEY_TRUE toggles instead of modifying
+  kernel/sched/features.h so sched_feat_keys[] GKI KMI CRC stays intact
+  (required by MediaTek cpufreq_sugov_ext.ko and scheduler.ko)
 
 ---
 diff --git a/kernel/sched/fair.c b/kernel/sched/fair.c
@@ -23,7 +25,7 @@ diff --git a/kernel/sched/fair.c b/kernel/sched/fair.c
  
  struct lb_env {
  	struct sched_domain	*sd;
-@@ -9242,11 +9248,110 @@
+@@ -9242,11 +9248,114 @@
   *
   * Returns number of detached tasks if successful and 0 otherwise.
   */
@@ -31,6 +33,9 @@ diff --git a/kernel/sched/fair.c b/kernel/sched/fair.c
 +#define SCHED_CAMBYSES_PROGNAME	"Cambyses CFS Load Balancer modification"
 +
 +#define SCHED_CAMBYSES_VERSION	"0.7.2"
++
++static DEFINE_STATIC_KEY_TRUE(sched_cambyses_rotate_block);
++static DEFINE_STATIC_KEY_TRUE(sched_cambyses_concede_cheapest);
 +
 +static int __init sched_cambyses_init(void)
 +{
@@ -81,7 +86,8 @@ diff --git a/kernel/sched/fair.c b/kernel/sched/fair.c
 + */
 +static inline bool lb_concede_cheapest(struct lb_env *env)
 +{
-+	return sched_feat(LB_CONCEDE_CHEAPEST) && env->idle != CPU_NOT_IDLE &&
++	return static_branch_likely(&sched_cambyses_concede_cheapest) &&
++	       env->idle != CPU_NOT_IDLE &&
 +	       !(env->flags & LBF_DST_REDIRECTED);
 +}
 +
@@ -227,7 +233,7 @@ diff --git a/kernel/sched/fair.c b/kernel/sched/fair.c
  		continue;
  next:
 -		list_move(&p->se.group_node, tasks);
-+		if (!sched_feat(LB_ROTATE_BLOCK))
++		if (!static_branch_likely(&sched_cambyses_rotate_block))
 +			list_move(&p->se.group_node, tasks);
  	}
  
@@ -281,7 +287,7 @@ diff --git a/kernel/sched/fair.c b/kernel/sched/fair.c
 +	 * examined), or @resume is already the tail because every examined
 +	 * task was detached.
 +	 */
-+	if (sched_feat(LB_ROTATE_BLOCK) && resume &&
++	if (static_branch_likely(&sched_cambyses_rotate_block) && resume &&
 +	    resume != tasks && resume->next != tasks)
 +		list_rotate_to_front(resume->next, tasks);
 +
@@ -297,63 +303,3 @@ diff --git a/kernel/sched/fair.c b/kernel/sched/fair.c
  			env.loop	 = 0;
  			env.loop_break	 = SCHED_NR_MIGRATE_BREAK;
  
-diff --git a/kernel/sched/features.h b/kernel/sched/features.h
---- a/kernel/sched/features.h
-+++ b/kernel/sched/features.h
-@@ -76,6 +76,56 @@
- SCHED_FEAT(LB_MIN, false)
- SCHED_FEAT(ATTACH_AGE_LOAD, true)
- 
-+/*
-+ * Advance detach_tasks()' scan window by rotating the examined block to the
-+ * head of cfs_tasks, instead of moving each rejected task there one by one.
-+ *
-+ * Both schemes give the same coverage -- a later balance pass resumes where
-+ * the previous one stopped -- but the per-reject move costs one list
-+ * operation per rejected task under rq_lock, where a block rotation costs
-+ * one per scan.  It also keeps the list order independent of migration
-+ * outcome, which the per-reject move does not.
-+ *
-+ * Turn off to get the upstream per-reject list_move() behaviour.
-+ */
-+SCHED_FEAT(LB_ROTATE_BLOCK, true)
-+
-+/*
-+ * Compare a migration candidate's cost against the remaining imbalance budget
-+ * directly, instead of relaxing the comparison by sd->nr_balance_failed.
-+ *
-+ * The upstream relaxation halves the candidate's apparent cost once per
-+ * recorded balance failure, so a task larger than the budget is eventually
-+ * let through.  nr_balance_failed is reset on *any* successful migration at
-+ * that domain, so a steady supply of cheap-to-move tasks keeps resetting it
-+ * and the relaxation never reaches the expensive ones: they are considered
-+ * only once nothing cheaper is left.
-+ *
-+ * That relaxation is also the only way an over-budget task ever moves under
-+ * migrate_load/migrate_util, since imbalanced_active_balance() escalates for
-+ * migrate_task only.  So dropping it alone would leave a task larger than the
-+ * imbalance permanently unmovable; detach_tasks() replaces the guarantee with
-+ * an explicit one -- a scan that admits nothing concedes to the smallest
-+ * overshoot it saw.  That asks the candidates actually present instead of a
-+ * domain counter, so no other task's success can defer it, and it acts on the
-+ * first scan that admits nothing rather than once enough failures have been
-+ * recorded.
-+ *
-+ * The concession is limited to overshoots that still shrink the imbalance,
-+ * cost < 2 * imbalance.  A larger one would flip the imbalance and let the
-+ * reverse balance pull a task straight back.  That matters most for newidle
-+ * balance, which runs whenever a CPU goes idle and which upstream never
-+ * relaxes at all (it does not count towards nr_balance_failed).
-+ *
-+ * Applies only when the balance pulls into an idle CPU (env->idle !=
-+ * CPU_NOT_IDLE).  Handing an idle CPU work is worth an overshoot; for a busy
-+ * destination an overshoot can flip the imbalance and bounce the task back,
-+ * so it keeps the upstream relaxation.
-+ *
-+ * Turn off to get the upstream shr_bound() relaxation everywhere.
-+ */
-+SCHED_FEAT(LB_CONCEDE_CHEAPEST, true)
-+
- SCHED_FEAT(WA_IDLE, true)
- SCHED_FEAT(WA_WEIGHT, true)
- SCHED_FEAT(WA_BIAS, true)
